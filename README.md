@@ -14,8 +14,8 @@ access and no telemetry.
 
 - **Two large text areas** — input on top, output on the bottom, both monospace
   with live character counts.
-- **Transformation groups in columns** — Text, JSON, Hex, URL, Base64, Base64URL,
-  and Generate.
+- **Transformation groups in columns** — Text, Slashes, JSON, Hex, URL, Base64,
+  Base64URL, and Generate.
 - **Flexible layout** — the button bar keeps a fixed height. Drag the divider
   below the input box to resize the split; the output box always fills the
   remaining space.
@@ -29,6 +29,7 @@ access and no telemetry.
 | Group     | Actions                     | Notes                                                                              |
 | --------- | --------------------------- | ---------------------------------------------------------------------------------- |
 | Text      | UPPERCASE, lowercase, Reverse | Unicode-aware casing; Reverse works on characters                                |
+| Slashes   | `\\` → `\`, `\` → `/`, `/` → `\` | Replaces doubled backslashes, or converts between backslash and forward slash   |
 | JSON      | Prettify, Minify            | Validates the JSON and preserves object key order                                  |
 | Hex       | Encode, Decode              | Encodes UTF-8 bytes; the decoder ignores whitespace and accepts upper/lowercase    |
 | URL       | Encode, Decode              | Percent-encodes all non-alphanumeric characters; decodes back to UTF-8             |
@@ -38,9 +39,9 @@ access and no telemetry.
 
 ## Getting started
 
-Requires Rust 1.95 or newer (the app uses eframe/egui 0.37). On Windows you need
-the MSVC build tools; on Linux, the usual eframe/winit packages for X11 or
-Wayland.
+Requires Rust 1.95 or newer (the app uses eframe/egui 0.37). On Windows the
+default build uses the MSVC toolchain and needs the Visual Studio C++ build
+tools; on Linux, the usual eframe/winit packages for X11 or Wayland.
 
 ```sh
 cargo run --release
@@ -49,10 +50,44 @@ cargo run --release
 For a faster edit/compile loop, use `cargo run` (debug build). The release binary
 is written to `target/release/text-to-text` (`text-to-text.exe` on Windows).
 
+### Windows build script
+
+`build.bat` builds with whichever Windows toolchain it finds: MSVC when
+`link.exe` is available (it also checks for Visual Studio via `vswhere`),
+otherwise a MinGW-w64 GNU toolchain. Pass `msvc` or `gnu` to force one, and
+`debug` for an unoptimized build:
+
+```bat
+build.bat            :: auto-detect, release
+build.bat debug      :: auto-detect, debug
+build.bat gnu        :: force GNU, release
+build.bat msvc debug :: force MSVC, debug
+```
+
+GNU builds go to `target\gnu\<profile>\text-to-text.exe`; MSVC builds go to
+`target\<profile>\text-to-text.exe`.
+
+### Windows with the GNU toolchain
+
+If `link.exe` is unavailable, install a MinGW-w64 toolchain that provides `as`,
+`dlltool`, `windres`, and `ar` (for example WinLibs or MSYS2's
+`mingw-w64-x86_64-binutils`) and add its `bin` directory to `PATH`. Then build
+with Rust's GNU toolchain; the explicit `+toolchain` overrides the MSVC
+toolchain pinned in `rust-toolchain.toml`:
+
+```powershell
+rustup toolchain install 1.95.0-x86_64-pc-windows-gnu
+cargo +1.95.0-x86_64-pc-windows-gnu build --release
+```
+
+Use `cargo +stable-x86_64-pc-windows-gnu test` to run the tests. To keep GNU
+and MSVC artifacts apart, set `CARGO_TARGET_DIR=target\gnu`.
+
 ## Project layout
 
 ```
 Cargo.toml
+build.bat             picks MSVC or GNU and builds
 build.rs              generates the Windows .ico from assets/icon.png
 about.toml            cargo-about configuration
 about.hbs             template for the third-party notices

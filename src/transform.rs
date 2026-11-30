@@ -22,6 +22,9 @@ pub enum Transform {
 	Uppercase,
 	Lowercase,
 	Reverse,
+	CollapseBackslashes,
+	BackslashToSlash,
+	SlashToBackslash,
 	JsonPrettify,
 	JsonMinify,
 	Base64UrlEncode,
@@ -34,6 +37,7 @@ impl Transform {
 	/// Groups of buttons, rendered as one column each in the UI.
 	pub const GROUPS: &'static [(&'static str, &'static [Transform])] = &[
 		("Text", &[Self::Uppercase, Self::Lowercase, Self::Reverse]),
+		("Slashes", &[Self::CollapseBackslashes, Self::BackslashToSlash, Self::SlashToBackslash]),
 		("JSON", &[Self::JsonPrettify, Self::JsonMinify]),
 		("Hex", &[Self::HexEncode, Self::HexDecode]),
 		("URL", &[Self::UrlEncode, Self::UrlDecode]),
@@ -50,6 +54,9 @@ impl Transform {
 			Self::Uppercase => "UPPERCASE",
 			Self::Lowercase => "lowercase",
 			Self::Reverse => "Reverse",
+			Self::CollapseBackslashes => "\\\\ → \\",
+			Self::BackslashToSlash => "\\ → /",
+			Self::SlashToBackslash => "/ → \\",
 			Self::JsonPrettify => "Prettify",
 			Self::JsonMinify => "Minify",
 			Self::Base64UrlEncode => "Encode",
@@ -71,6 +78,9 @@ impl Transform {
 			Self::Uppercase => "Uppercase",
 			Self::Lowercase => "Lowercase",
 			Self::Reverse => "Reverse",
+			Self::CollapseBackslashes => "Collapse double backslashes",
+			Self::BackslashToSlash => "Backslash to slash",
+			Self::SlashToBackslash => "Slash to backslash",
 			Self::JsonPrettify => "JSON prettify",
 			Self::JsonMinify => "JSON minify",
 			Self::Base64UrlEncode => "Base64URL encode",
@@ -97,6 +107,9 @@ impl Transform {
 			Self::Uppercase => Ok(input.to_uppercase()),
 			Self::Lowercase => Ok(input.to_lowercase()),
 			Self::Reverse => Ok(input.chars().rev().collect()),
+			Self::CollapseBackslashes => Ok(input.replace("\\\\", "\\")),
+			Self::BackslashToSlash => Ok(input.replace('\\', "/")),
+			Self::SlashToBackslash => Ok(input.replace('/', "\\")),
 			Self::JsonPrettify => prettify_json(input),
 			Self::JsonMinify => minify_json(input),
 			Self::Base64UrlEncode => Ok(URL_SAFE.encode(input.as_bytes())),
@@ -255,6 +268,30 @@ mod tests {
 	#[test]
 	fn reverse_handles_unicode() {
 		assert_eq!(Transform::Reverse.apply("abc🦀").unwrap(), "🦀cba");
+	}
+
+	#[test]
+	fn collapse_double_backslashes() {
+		assert_eq!(
+			Transform::CollapseBackslashes.apply(r"a\\b\\\\c").unwrap(),
+			r"a\b\\c",
+		);
+	}
+
+	#[test]
+	fn convert_between_path_separators() {
+		assert_eq!(
+			Transform::BackslashToSlash
+			. apply(r"C:\Users\me\file.txt")
+			. unwrap(),
+			"C:/Users/me/file.txt",
+		);
+		assert_eq!(
+			Transform::SlashToBackslash
+			. apply("C:/Users/me/file.txt")
+			. unwrap(),
+			r"C:\Users\me\file.txt",
+		);
 	}
 
 	#[test]
